@@ -1,7 +1,3 @@
-"""
-I certify that I have followed all quiz rules and procedures and that this work is my own.
-"""
-
 import simple_finance as sf
 import pandas as pd
 import statsmodels.api as sm
