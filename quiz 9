@@ -1,0 +1,88 @@
+"""
+I certify that I have followed all quiz rules and procedures and that this work is my own.
+"""
+
+import simple_finance as sf
+import pandas as pd
+import statsmodels.api as sm
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mtick
+
+
+# Import data
+dat = sf.get_ff_strategies(stype='beta', details=True)
+
+
+# Function to estimate CAPM alphas for a given period
+def estimate_alphas(start, end):
+
+    data = dat.copy()
+
+    data = data[data.index >= start]
+    data = data[data.index < end]
+
+    intercepts = []
+    conf_intervals = []
+
+    for column in [f"Dec {i}" for i in range(1, 11)]:
+
+        y = data[column] - data['rf']
+        X = data['mkt-rf']
+
+        X = sm.add_constant(X)
+
+        model = sm.OLS(y, X).fit()
+
+        intercept = model.params['const'] * 12
+        ci_lower, ci_upper = model.conf_int().iloc[0] * 12
+
+        intercepts.append(intercept)
+        conf_intervals.append((ci_lower, ci_upper))
+
+    results = pd.DataFrame({
+        "Decile": [f"Dec {i}" for i in range(1, 11)],
+        "Alpha": intercepts,
+        "CI_Lower": [ci[0] for ci in conf_intervals],
+        "CI_Upper": [ci[1] for ci in conf_intervals]
+    })
+
+    return results
+
+
+# Estimate alphas for each time period
+results_55_75 = estimate_alphas('1955-01-01', '1975-01-01')
+results_75_95 = estimate_alphas('1975-01-01', '1995-01-01')
+results_95_25 = estimate_alphas('1995-01-01', '2025-01-01')
+
+
+# Function to plot alphas with 95% CI
+def plot_alphas(results, title):
+
+    plt.figure(figsize=(10,6))
+
+    plt.errorbar(
+        results["Decile"],
+        results["Alpha"],
+        yerr=[
+            results["Alpha"] - results["CI_Lower"],
+            results["CI_Upper"] - results["Alpha"]
+        ],
+        fmt='o',
+        capsize=5,
+        capthick=2
+    )
+
+    plt.xlabel("Decile", fontsize=14)
+    plt.ylabel("Alpha", fontsize=14)
+    plt.title(title)
+
+    plt.axhline(0, color='black', linestyle='--', linewidth=2)
+
+    plt.gca().yaxis.set_major_formatter(mtick.PercentFormatter(xmax=1, decimals=1))
+
+    plt.show()
+
+# Plot results
+plot_alphas(results_55_75, "Momentum CAPM Alphas (1955-1975)")
+plot_alphas(results_75_95, "Momentum CAPM Alphas (1975-1995)")
+plot_alphas(results_95_25, "Momentum CAPM Alphas (1995-2025)")
